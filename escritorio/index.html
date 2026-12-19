@@ -342,7 +342,7 @@ footer{margin-top:22px;font-size:13px;color:var(--muted);display:flex;flex-wrap:
     <h3>Límites</h3>
     <p>Estaciones del SMN de 1961 a 2012 (el modelo reproduce sus mínimas con un error típico de 1.6 °C); la urbanización de cada zona sale de la densidad de calles de OpenStreetMap en 500 m (con ella el error típico de las mínimas baja a 1.4 °C en esas estaciones, aunque son de 1961-2012 y el mapa es actual); el terreno de cada zona es una estimación; relieve con curvas de nivel de 50 m, límites municipales, carreteras, ríos y áreas verdes de OpenStreetMap. La señal de El Niño en la temperatura es débil: el pronóstico es sobre todo tendencia. Es un pronóstico de probabilidades, no del tiempo de un día. Para alertas, sigue al SMN y a Protección Civil de la CDMX y del Estado de México.</p>
     <h3>Fuentes</h3>
-    <p class="small">ERA5 (Copernicus/ECMWF) vía Open-Meteo; NOAA CPC (ONI, ENSO); NOAA NCEI GHCN-Daily (estaciones del SMN: Tacubaya, Molino Blanco, Totolica, Calacoaya, Las Arboledas y otras); SMN (frentes fríos); OpenStreetMap (límites municipales); Copernicus DEM vía Open-Meteo (altitudes); <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (pronóstico automático de los próximos días, licencia CC BY 4.0). Versión de la app: <b>8e09a82</b>.</p>
+    <p class="small">ERA5 (Copernicus/ECMWF) vía Open-Meteo; NOAA CPC (ONI, ENSO); NOAA NCEI GHCN-Daily (estaciones del SMN: Tacubaya, Molino Blanco, Totolica, Calacoaya, Las Arboledas y otras); SMN (frentes fríos); OpenStreetMap (límites municipales); Copernicus DEM vía Open-Meteo (altitudes); <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (pronóstico automático de los próximos días, licencia CC BY 4.0). Versión de la app: <b>7769c4d</b>.</p>
   </section>
 
   <footer><span>Versión 1 del modelo, emitida el 5 de octubre de 2026 y actualizada el 18 de diciembre. Revisa las actualizaciones de NOAA (última: 10 dic de 2026; próxima: enero de 2027) y los avisos del SMN.</span><span><a href="../" style="color:var(--cold);font-weight:600">Versión para celular</a> · <button class="link" type="button" id="resetAll">Borrar todos mis ajustes</button></span></footer>
@@ -1094,8 +1094,9 @@ function traerLluvia(){      // mejor esfuerzo: si falla, queda la lluvia del pr
   return fetch(FC_URL_LLUVIA, c2?{signal:c2.signal}:{}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
     .then(function(j){ if(mezclaLluvia(days,j)){ save("days",days); renderAll(); } }).catch(function(){}).then(function(){ clearTimeout(t2); });
 }
+var fcIntento=0;
 function traerPronostico(){
-  if(fcBusy) return; fcBusy=true; var b=document.getElementById("fcBtn"); if(b) b.disabled=true; setFcMsg("Consultando Open-Meteo…");
+  if(fcBusy) return; fcBusy=true; fcIntento=Date.now(); var b=document.getElementById("fcBtn"); if(b) b.disabled=true; setFcMsg("Consultando Open-Meteo…");
   var ctl=window.AbortController?new AbortController():null, to=setTimeout(function(){ if(ctl) ctl.abort(); },12000);
   fetch(FC_URL, ctl?{signal:ctl.signal}:{}).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
     .then(function(j){ var r=parseForecast(j,hoyISO()); if(!r) throw new Error("vacío"); guardarSky(r.cielo); days=r.dias; save("days",days); fc={t:Date.now(),auto:true}; save("fc",fc); renderAll(); setFcMsg(); return traerLluvia().then(traerCiclones); })
@@ -1106,6 +1107,8 @@ document.getElementById("fcBtn").addEventListener("click",function(){
   traerPronostico();
 });
 if(navigator.onLine!==false && Date.now()-fc.t>FC_MAX_EDAD_MS) traerPronostico(); else setFcMsg();
+// al volver a la app sin recargarla (iPhone la deja en segundo plano) renueva si ya caducó; tras un fallo espera 1 min
+document.addEventListener("visibilitychange",function(){ if(!document.hidden && navigator.onLine!==false && Date.now()-fc.t>FC_MAX_EDAD_MS && Date.now()-fcIntento>60000) traerPronostico(); });
 buildMap(); renderAll();
 })();
 </script>
